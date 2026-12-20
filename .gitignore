@@ -1,3 +1,4 @@
 /rex-mic-bridge
-/dist/
+/build/
+/app/.build/
 .idea/
