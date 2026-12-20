@@ -1,0 +1,60 @@
+#!/bin/bash
+# Builds "Rex Mic Bridge.app" and a disk image to drag it from, in build/.
+#
+# Environment:
+#   VERSION            version shown by the app (default 0.1.0)
+#   CODESIGN_IDENTITY  signing identity (default "-", an ad-hoc signature). With an "Apple Development"
+#                      identity, macOS keeps the microphone permission from one build to the next; a
+#                      "Developer ID Application" one is needed for other Macs to open the app.
+#   NOTARY_PROFILE     notarytool keychain profile: notarizes and staples the disk image (Developer ID only).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+version=${VERSION:-0.1.0}
+identity=${CODESIGN_IDENTITY:--}
+out=build
+app="$out/Rex Mic Bridge.app"
+dmg="$out/RexMicBridge-$version.dmg"
+
+rm -rf "$out"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+
+echo "Building the helper"
+for arch in arm64 amd64; do
+	CGO_ENABLED=0 GOOS=darwin GOARCH=$arch go build -trimpath \
+		-ldflags "-s -w -X github.com/nicolasbouffard/rex-mic-bridge/cmd.Version=$version" \
+		-o "$out/rex-mic-bridge-$arch" .
+done
+lipo -create -output "$app/Contents/MacOS/rex-mic-bridge" "$out/rex-mic-bridge-arm64" "$out/rex-mic-bridge-amd64"
+
+echo "Building the app"
+swift build --package-path app -c release --arch arm64 --arch x86_64
+bin=$(swift build --package-path app -c release --arch arm64 --arch x86_64 --show-bin-path)
+cp "$bin/RexMicBridge" "$app/Contents/MacOS/RexMicBridge"
+sed "s/@VERSION@/$version/g" app/Info.plist >"$app/Contents/Info.plist"
+swift app/make-icon.swift "$out/AppIcon.iconset"
+iconutil -c icns -o "$app/Contents/Resources/AppIcon.icns" "$out/AppIcon.iconset"
+
+echo "Signing with ${identity}"
+sign=(codesign --force --options runtime --sign "$identity")
+if [ "$identity" != "-" ]; then
+	sign+=(--timestamp)
+fi
+"${sign[@]}" "$app/Contents/MacOS/rex-mic-bridge"
+"${sign[@]}" --entitlements app/RexMicBridge.entitlements "$app"
+codesign --verify --strict --deep "$app"
+
+echo "Making the disk image"
+staging="$out/dmg"
+mkdir -p "$staging"
+cp -R "$app" "$staging/"
+ln -s /Applications "$staging/Applications"
+hdiutil create -quiet -volname "Rex Mic Bridge" -srcfolder "$staging" -ov -format UDZO "$dmg"
+if [ "$identity" != "-" ]; then
+	codesign --force --timestamp --sign "$identity" "$dmg"
+fi
+if [ -n "${NOTARY_PROFILE:-}" ]; then
+	xcrun notarytool submit "$dmg" --keychain-profile "$NOTARY_PROFILE" --wait
+	xcrun stapler staple "$dmg"
+fi
+echo "Built $app and $dmg"
