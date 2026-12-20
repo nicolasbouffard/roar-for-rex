@@ -1,0 +1,57 @@
+#!/bin/sh
+# Installs a launch agent that starts rex-mic-bridge in a Rex session at each login, and starts it now.
+#
+# Usage: install-launch-agent HOST [rex-mic-bridge flags...]
+#        install-launch-agent --uninstall
+set -eu
+label=io.github.nicolasbouffard.rex-mic-bridge
+plist="$HOME/Library/LaunchAgents/$label.plist"
+launcher="$HOME/.local/bin/rex-mic-bridge-session"
+domain="gui/$(id -u)"
+
+launchctl bootout "$domain/$label" 2>/dev/null || true
+if [ "${1:-}" = "--uninstall" ]; then
+	rm -f "$plist" "$launcher"
+	echo "Removed the launch agent. A running bridge keeps running until you close its Rex session."
+	exit 0
+fi
+if [ $# -lt 1 ]; then
+	echo "usage: $0 HOST [rex-mic-bridge flags...] | --uninstall" >&2
+	exit 2
+fi
+
+mkdir -p "$(dirname "$launcher")" "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
+cp "$(dirname "$0")/rex-mic-bridge-session" "$launcher"
+chmod 755 "$launcher"
+
+xml() { printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
+{
+	cat <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>$label</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>$(xml "$launcher")</string>
+PLIST
+	for arg; do
+		printf '\t\t<string>%s</string>\n' "$(xml "$arg")"
+	done
+	cat <<PLIST
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>StandardOutPath</key>
+	<string>$(xml "$HOME/Library/Logs/rex-mic-bridge-session.log")</string>
+	<key>StandardErrorPath</key>
+	<string>$(xml "$HOME/Library/Logs/rex-mic-bridge-session.log")</string>
+</dict>
+</plist>
+PLIST
+} > "$plist"
+plutil -lint -s "$plist"
+launchctl bootstrap "$domain" "$plist"
+echo "Installed $plist: rex-mic-bridge now starts in the Rex session \"rex-mic-bridge\" at each login."

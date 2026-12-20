@@ -72,6 +72,25 @@ then use `/voice` in Claude Code on the remote Mac.
 | `--remote-socket` | `~/Library/Application Support/rex/server.sock` on HOST | The remote Rex server's socket. |
 | `-v`, `--verbose` | off | Log every step. |
 
+## Start at login
+
+```sh
+contrib/macos/install-launch-agent user@remote-mac
+```
+
+This installs a launch agent that, at each login, starts rex-mic-bridge in a Rex session on this Mac called
+`rex-mic-bridge`, and starts it right away. It runs inside Rex rather than straight from launchd so that `rec`
+records under the microphone permission Rex already has: a program that launchd starts has no app to hold
+that permission. rex-mic-bridge must be on the `PATH` it sets (`~/.local/bin`, `~/go/bin` or Homebrew's).
+
+- The bridge reconnects by itself when the network or the remote Mac goes away, and the session restarts it
+  if it ever exits on its own.
+- Ctrl+C in that session, or closing it, stops the bridge until the next login.
+  `~/.local/bin/rex-mic-bridge-session user@remote-mac` starts it again.
+- `contrib/macos/install-launch-agent --uninstall` removes the launch agent.
+- The launcher's own messages go to `~/Library/Logs/rex-mic-bridge-session.log`; the bridge logs in its
+  Rex session.
+
 ## Limits
 
 - The microphone turns on when the remote program starts recording, and the first samples arrive about a
