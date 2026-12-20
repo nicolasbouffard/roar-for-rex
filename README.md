@@ -1,4 +1,4 @@
-# rex-mic-bridge
+# Rex Mic Bridge
 
 Use Claude Code's voice mode (`/voice`), or any other program that records, in a [Rex](https://www.superlogical.com/rex)
 session on a remote Mac, with the microphone of the Mac in front of you.
@@ -6,63 +6,80 @@ session on a remote Mac, with the microphone of the Mac in front of you.
 Rex can install a virtual microphone, **Rex Microphone**, on a Mac that runs a Rex server: any program there
 can record from it, and a Rex client plays audio into it. `rex microphone send` plays a file or a finished
 stream, but not a live microphone: it reads standard input to its end before it plays anything.
-rex-mic-bridge is the live client. It streams this Mac's microphone into Rex Microphone, and only while a
+Rex Mic Bridge is the live client. It streams this Mac's microphone into Rex Microphone, and only while a
 program on the remote Mac records from it.
+
+It comes as a menu bar app, and as a command line tool, `rex-mic-bridge`.
 
 ## What it opens up, and what it does not
 
-- **The connection only goes from this Mac to the remote one.** rex-mic-bridge reaches the remote Rex server
+- **The connection only goes from this Mac to the remote one.** Rex Mic Bridge reaches the remote Rex server
   the way the rex CLI does, with `ssh -N -L` from this Mac to the server's socket. The remote Mac gets no SSH
   access, and no other way, to this one.
-- **While rex-mic-bridge runs, any program on the remote Mac that records from Rex Microphone turns your
+- **While Rex Mic Bridge runs, any program on the remote Mac that records from Rex Microphone turns your
   microphone on.** That includes coding agents running there. Limits that are built in:
-  - It only runs while you keep it running. Ctrl+C stops it, and turns the microphone off first.
-  - macOS shows its orange microphone dot whenever the microphone is on, and rex-mic-bridge logs each
-    recording.
-  - Each recording stops after `--max-duration` (10 minutes by default). The microphone then stays off until
-    the program on the remote Mac stops recording and starts again.
+  - It only runs while you let it: turn it off from its menu, or quit it.
+  - macOS shows its orange microphone dot whenever the microphone is on, and the menu bar icon fills in.
+  - Each recording stops after a time limit (10 minutes by default). The microphone then stays off until the
+    program on the remote Mac stops recording and starts again.
+
+## Requirements
+
+- **On the remote Mac:** a Rex server of API revision 41 or later (`rex api call server.status` shows
+  `api_revision`) with Rex Microphone set up: turn on "Rex Microphone" in Rex's settings, which installs the
+  driver, and grant Rex Server the microphone permission (`rex microphone access`, run at that Mac).
+  `rex microphone status` then says `ready yes`. macOS only plays audio for the account logged in at the
+  Mac itself: after a restart, log in there once (Screen Sharing or a KVM will do), or Rex Microphone stays
+  "not ready".
+- **On this Mac:** macOS 14 or later, and key-based SSH login to the remote Mac, which Rex already uses.
+
+## Install the app
+
+1. Download `RexMicBridge-<version>.dmg` from the [releases](https://github.com/nicolasbouffard/rex-mic-bridge/releases),
+   open it, and drag **Rex Mic Bridge** to **Applications**.
+2. Open it. A microphone appears in the menu bar, and macOS asks for the microphone: allow it.
+3. In its menu, **Settings…**: enter the remote Mac's ssh destination, the same one Rex uses for that host
+   (`rex hosts` lists them), such as `user@remote-mac`, then **Apply**.
+4. Turn on **Open at Login** in its menu to have it start with your session.
+
+Then use `/voice` in Claude Code on the remote Mac. The menu bar icon shows the state: a microphone when it
+is ready, a filled one while it streams, a crossed-out one when it is off or cannot reach Rex Microphone, with
+the reason in the menu. **Show Log** opens `~/Library/Logs/Rex Mic Bridge/rex-mic-bridge.log`.
+
+The releases are not notarized by Apple. The first time, macOS refuses to open the app: open **System
+Settings > Privacy & Security** and click **Open Anyway** next to Rex Mic Bridge.
 
 ## How it works
 
 ```
-this Mac                                                 remote Mac
-rec (SoX) --> rex-mic-bridge --ssh -L--> Rex server --> Rex Microphone --> Claude Code /voice
-                    ^                         |
-                    +---- status: listening --+
+this Mac                                                       remote Mac
+Rex Mic Bridge.app (microphone) --> rex-mic-bridge --ssh -L--> Rex server --> Rex Microphone --> /voice
+                                          ^                        |
+                                          +-- status: listening ---+
 ```
 
-rex-mic-bridge attaches to a session of the remote Rex server, takes its microphone block (it creates one if
+`rex-mic-bridge` attaches to a session of the remote Rex server, takes its microphone block (it creates one if
 the session has none) and follows the block's status. When `listening` turns true, a program on the remote
-Mac records from Rex Microphone: rex-mic-bridge starts `rec` and, at the same time, opens the block's audio
-stream, then sends 16 kHz mono 16-bit samples in 20 ms chunks. When `listening` turns false, it stops `rec`
-and half-closes the stream.
+Mac records from Rex Microphone: the microphone turns on and, at the same time, the block's audio stream
+opens; then 16 kHz mono 16-bit samples go out in 20 ms chunks. When `listening` turns false, the microphone
+turns off and the stream half-closes.
+
+The app runs `rex-mic-bridge` as a helper and records the microphone itself (AVAudioEngine), so it holds the
+microphone permission. The command line tool records with SoX instead.
 
 The Rex API it speaks is not documented as a client library. It was read from what the rex CLI 1.1.0-preview.1
 (API revision 57) exchanges with a server; see `internal/rexapi`. A later Rex may change it.
 
-## Requirements
+## Command line
 
-- On the remote Mac: a Rex server of API revision 41 or later (`rex api call server.status` shows
-  `api_revision`) with Rex Microphone set up: turn on "Rex Microphone" in Rex's settings, which installs the
-  driver, and grant Rex Server the microphone permission (`rex microphone access`, run at that Mac).
-  `rex microphone status` then says `ready yes`.
-- On this Mac: SoX (`brew install sox`), and key-based SSH login to the remote Mac, which Rex already uses.
-  The terminal that runs rex-mic-bridge needs microphone access.
-
-## Install
+Without the app, with SoX (`brew install sox`):
 
 ```sh
 go install github.com/nicolasbouffard/rex-mic-bridge@latest
-```
-
-## Use
-
-```sh
 rex-mic-bridge user@remote-mac
 ```
 
-`HOST` is an ssh destination, the same one Rex uses for that host (`rex hosts` lists them). Leave it running,
-then use `/voice` in Claude Code on the remote Mac.
+The terminal that runs it needs the microphone permission.
 
 | Flag | Default | |
 |---|---|---|
@@ -72,33 +89,26 @@ then use `/voice` in Claude Code on the remote Mac.
 | `--remote-socket` | `~/Library/Application Support/rex/server.sock` on HOST | The remote Rex server's socket. |
 | `-v`, `--verbose` | off | Log every step. |
 
-## Start at login
+## Build the app
+
+With Go and Xcode installed:
 
 ```sh
-contrib/macos/install-launch-agent user@remote-mac
+scripts/build-app
 ```
 
-This installs a launch agent that, at each login, starts rex-mic-bridge in a Rex session on this Mac called
-`rex-mic-bridge`, and starts it right away. It runs inside Rex rather than straight from launchd so that `rec`
-records under the microphone permission Rex already has: a program that launchd starts has no app to hold
-that permission. rex-mic-bridge must be on the `PATH` it sets (`~/.local/bin`, `~/go/bin` or Homebrew's).
-
-- The bridge reconnects by itself when the network or the remote Mac goes away, and the session restarts it
-  if it ever exits on its own.
-- Ctrl+C in that session, or closing it, stops the bridge until the next login.
-  `~/.local/bin/rex-mic-bridge-session user@remote-mac` starts it again.
-- `contrib/macos/install-launch-agent --uninstall` removes the launch agent.
-- The launcher's own messages go to `~/Library/Logs/rex-mic-bridge-session.log`; the bridge logs in its
-  Rex session.
+builds `build/Rex Mic Bridge.app` and `build/RexMicBridge-<version>.dmg`. The app is signed ad hoc, so macOS
+asks for the microphone again after each new build; set `CODESIGN_IDENTITY` to an "Apple Development"
+identity (`security find-identity -v -p codesigning`) to keep the permission. A "Developer ID Application"
+identity, with `NOTARY_PROFILE` naming a `notarytool` keychain profile, makes a disk image that opens on any
+Mac without the Privacy & Security step.
 
 ## Limits
 
-- The microphone turns on when the remote program starts recording, and the first samples arrive about a
-  quarter of a second later. Start speaking once Claude Code shows that it listens.
+- The first samples reach the remote Mac about a quarter of a second after the program there starts
+  recording. Start speaking once Claude Code shows that it listens.
 - One microphone stream plays at a time. A Rex client that takes the microphone block (the Rex app on a
-  phone, `rex microphone send`) ends the stream; rex-mic-bridge takes the block back at the next recording.
-- The remote machine must be a Mac, since Rex Microphone is a macOS audio driver. This side only needs SoX
-  and ssh, but has only been tried on macOS.
+  phone, `rex microphone send`) ends the stream; Rex Mic Bridge takes the block back at the next recording.
 
 ## Test
 
