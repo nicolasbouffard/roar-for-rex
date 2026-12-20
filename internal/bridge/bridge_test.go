@@ -130,6 +130,54 @@ func TestTimeLimitHoldsTheMicrophoneOffUntilTheProgramStops(t *testing.T) {
 
 // newFakeRex starts a fake server. With holdHeader, data streams wait for the test to close rex.header
 // before the server accepts audio.
+func TestReportsWhenRexMicrophoneIsNotReady(t *testing.T) {
+	rex := newFakeRex(t, false)
+	rec := &fakeRecorder{
+		started: make(chan *io.PipeWriter, 1),
+	}
+	type change struct {
+		state State
+		err   string
+	}
+	changes := make(chan change, 16)
+	stop := runBridgeWithStates(t, rex, rec, 0, func(ctx context.Context, state State, err error) {
+		c := change{
+			state: state,
+		}
+		if err != nil {
+			c.err = err.Error()
+		}
+		changes <- c
+	})
+	defer stop()
+
+	assert.Equal(t, change{
+		state: StateConnecting,
+	}, receive(t, changes))
+	assert.Equal(t, change{
+		state: StateWaiting,
+	}, receive(t, changes))
+	rex.sendStatusPayload(t, map[string]any{
+		"flavor":    "microphone",
+		"ready":     false,
+		"listening": false,
+		"problems": []any{
+			map[string]any{
+				"code":    "not_console_user",
+				"message": "Log in at the Mac.",
+			},
+		},
+	})
+	assert.Equal(t, change{
+		state: StateNotReady,
+		err:   "Log in at the Mac.",
+	}, receive(t, changes))
+	rex.sendStatus(t, false)
+	assert.Equal(t, change{
+		state: StateWaiting,
+	}, receive(t, changes))
+}
+
 func newFakeRex(t *testing.T, holdHeader bool) (rex *fakeRex) {
 	// t.TempDir is too deep for the 104-byte limit on Unix socket paths on macOS.
 	dir, err := os.MkdirTemp("", "rmb")
@@ -161,6 +209,11 @@ func newFakeRex(t *testing.T, holdHeader bool) (rex *fakeRex) {
 }
 
 func runBridge(t *testing.T, rex *fakeRex, rec *fakeRecorder, maxDuration time.Duration) (stop func()) {
+	stop = runBridgeWithStates(t, rex, rec, maxDuration, nil)
+	return
+}
+
+func runBridgeWithStates(t *testing.T, rex *fakeRex, rec *fakeRecorder, maxDuration time.Duration, onState StateFunc) (stop func()) {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() {
@@ -170,6 +223,7 @@ func runBridge(t *testing.T, rex *fakeRex, rec *fakeRecorder, maxDuration time.D
 			},
 			Recorder:    rec,
 			MaxDuration: maxDuration,
+			OnState:     onState,
 			Client: rexapi.ClientInfo{
 				Kind:     "cli",
 				Platform: "darwin",
@@ -321,6 +375,14 @@ func (r *fakeRex) serveData(w http.ResponseWriter, req *http.Request) {
 }
 
 func (r *fakeRex) sendStatus(t *testing.T, listening bool) {
+	r.sendStatusPayload(t, map[string]any{
+		"flavor":    "microphone",
+		"ready":     true,
+		"listening": listening,
+	})
+}
+
+func (r *fakeRex) sendStatusPayload(t *testing.T, status map[string]any) {
 	r.mu.Lock()
 	conn := r.control
 	r.mu.Unlock()
@@ -337,11 +399,7 @@ func (r *fakeRex) sendStatus(t *testing.T, listening bool) {
 						"block_id":     "block:mic",
 						"creator_name": "com.superlogical.audio",
 						"name":         "status_changed",
-						"payload": map[string]any{
-							"flavor":    "microphone",
-							"ready":     true,
-							"listening": listening,
-						},
+						"payload":      status,
 					},
 				},
 			},

@@ -10,6 +10,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/nicolasbouffard/rex-mic-bridge/internal/rexapi"
@@ -26,6 +27,22 @@ const (
 	writeTimeout    = 5 * time.Second
 	microphoneLabel = "microphone"
 	resolvedStatus  = "resolved"
+)
+
+// State is what the bridge is doing, for a user interface. Its values cross to the macOS app as numbers:
+// append new ones, never renumber.
+type State int
+
+const (
+	StateUnknown State = iota
+	StateConnecting
+	// StateWaiting: connected, the microphone is off until a program on the remote Mac records.
+	StateWaiting
+	StateRecording
+	// StateDisconnected comes with the error that ended the connection; a new attempt follows.
+	StateDisconnected
+	// StateNotReady: connected, but Rex Microphone cannot play audio on the remote Mac; the error says why.
+	StateNotReady
 )
 
 // stopReason says why a recording ended.
@@ -53,6 +70,9 @@ type Recorder interface {
 	Start(ctx context.Context) (stream io.ReadCloser, err error)
 }
 
+// StateFunc hears about every change of State. err is only set with StateDisconnected and StateNotReady.
+type StateFunc func(ctx context.Context, state State, err error)
+
 type Options struct {
 	Endpoint Endpoint
 	Recorder Recorder
@@ -62,6 +82,8 @@ type Options struct {
 	// MaxDuration ends a recording that runs longer; zero means no limit.
 	MaxDuration time.Duration
 	Client      rexapi.ClientInfo
+	// OnState may be nil.
+	OnState StateFunc
 }
 
 // session is one connection's state. Only the goroutine running loop touches it.
@@ -74,6 +96,8 @@ type session struct {
 	// owned saves a round trip before each recording: only a block's owner may stream into it.
 	owned     bool
 	listening bool
+	// notReady holds what keeps Rex Microphone from working, as last reported; empty when it is ready.
+	notReady string
 	// holding stops a new recording from starting until no program listens any more, after one ended for
 	// another reason than the listener leaving: the time limit, or another client taking the microphone.
 	holding bool
@@ -106,11 +130,13 @@ func Run(ctx context.Context, opts Options) (err error) {
 	backoff := minBackoff
 	for {
 		started := time.Now()
+		report(ctx, opts, StateConnecting, nil)
 		err = runOnce(ctx, opts)
 		if ctx.Err() != nil {
 			err = nil
 			return
 		}
+		report(ctx, opts, StateDisconnected, err)
 		if time.Since(started) > maxBackoff {
 			backoff = minBackoff
 		}
@@ -162,6 +188,7 @@ func runOnce(ctx context.Context, opts Options) (err error) {
 	}
 	defer s.disown(ctx)
 	slog.InfoContext(ctx, "Connected to Rex Microphone, waiting for a program to record", "session", s.sessionID, "block", s.blockID, "device", status.Device)
+	report(ctx, opts, StateWaiting, nil)
 	err = s.loop(ctx, status)
 	return
 }
@@ -317,11 +344,7 @@ func (s *session) handleEvent(ctx context.Context, event rexapi.SessionEvent) (e
 }
 
 func (s *session) onStatus(ctx context.Context, status rexapi.MicrophoneStatus) {
-	if !status.Ready {
-		for _, problem := range status.Problems {
-			slog.WarnContext(ctx, "Rex Microphone is not ready", "code", problem.Code, "problem", problem.Message)
-		}
-	}
+	s.onReadiness(ctx, status)
 	if status.Listening == s.listening {
 		return
 	}
@@ -338,6 +361,35 @@ func (s *session) onStatus(ctx context.Context, status rexapi.MicrophoneStatus) 
 	s.stopRecording(ctx, errListenerGone)
 }
 
+// onReadiness reports when Rex Microphone stops or starts being able to play audio, such as while nobody is
+// logged in at the remote Mac.
+func (s *session) onReadiness(ctx context.Context, status rexapi.MicrophoneStatus) {
+	notReady := ""
+	if !status.Ready {
+		var messages []string
+		for _, problem := range status.Problems {
+			messages = append(messages, problem.Message)
+		}
+		notReady = strings.Join(messages, " ")
+		if notReady == "" {
+			notReady = "Rex Microphone is not ready."
+		}
+	}
+	if notReady == s.notReady {
+		return
+	}
+	s.notReady = notReady
+	if notReady != "" {
+		slog.WarnContext(ctx, "Rex Microphone is not ready", "problem", notReady)
+		report(ctx, s.opts, StateNotReady, errors.New(notReady))
+		return
+	}
+	slog.InfoContext(ctx, "Rex Microphone is ready")
+	if s.current == nil {
+		report(ctx, s.opts, StateWaiting, nil)
+	}
+}
+
 func (s *session) startRecording(ctx context.Context) {
 	if s.current != nil {
 		return
@@ -348,6 +400,7 @@ func (s *session) startRecording(ctx context.Context) {
 		done:   make(chan recordingResult, 1),
 	}
 	s.current = r
+	report(ctx, s.opts, StateRecording, nil)
 	needTake := !s.owned
 	go func() {
 		r.done <- s.record(recCtx, needTake)
@@ -372,6 +425,13 @@ func (s *session) recordingDone(ctx context.Context) (done <-chan recordingResul
 
 func (s *session) onRecordingEnded(ctx context.Context, result recordingResult) {
 	s.current = nil
+	switch {
+	case result.reason == stopShutdown:
+	case s.notReady != "":
+		report(ctx, s.opts, StateNotReady, errors.New(s.notReady))
+	default:
+		report(ctx, s.opts, StateWaiting, nil)
+	}
 	switch {
 	case result.reason == stopSetupFailed:
 		slog.WarnContext(ctx, "Couldn't start streaming the microphone", "err", result.err)
@@ -521,6 +581,12 @@ func (s *session) disown(ctx context.Context) {
 	}, nil)
 	if err != nil {
 		slog.DebugContext(ctx, "Give back the microphone block", "err", err)
+	}
+}
+
+func report(ctx context.Context, opts Options, state State, err error) {
+	if opts.OnState != nil {
+		opts.OnState(ctx, state, err)
 	}
 }
 
