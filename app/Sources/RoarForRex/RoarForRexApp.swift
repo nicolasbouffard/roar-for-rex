@@ -51,9 +51,32 @@ struct MenuContent: View {
             controller.showLog()
         }
         Divider()
+        Button("About Roar for Rex") {
+            showAbout()
+        }
         Button("Quit Roar for Rex") {
             NSApplication.shared.terminate(nil)
         }
         .keyboardShortcut("q")
+    }
+
+    // The standard About panel shows the credits in a scrolling view: they carry the licenses of the code
+    // bundled in the app, which scripts/build-app gathers into Acknowledgements.txt.
+    private func showAbout() {
+        var options: [NSApplication.AboutPanelOptionKey: Any] = [:]
+        if let url = Bundle.main.url(forResource: "Acknowledgements", withExtension: "txt") {
+            let text: String
+            do {
+                text = try String(contentsOf: url, encoding: .utf8)
+            } catch {
+                text = "Couldn't read the licenses: \(error.localizedDescription)"
+            }
+            options[.credits] = NSAttributedString(string: text, attributes: [
+                .font: NSFont.monospacedSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular),
+                .foregroundColor: NSColor.labelColor,
+            ])
+        }
+        NSApp.activate()
+        NSApp.orderFrontStandardAboutPanel(options: options)
     }
 }

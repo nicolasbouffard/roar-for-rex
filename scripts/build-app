@@ -27,6 +27,27 @@ for arch in arm64 amd64; do
 done
 lipo -create -output "$app/Contents/MacOS/roar-for-rex" "$out/roar-for-rex-arm64" "$out/roar-for-rex-amd64"
 
+# The licenses of Go and of the modules linked into the helper ask for their text to travel with the binary.
+echo "Gathering the licenses"
+{
+	printf 'Roar for Rex\n\n'
+	cat LICENSE
+	printf '\n\nThe Go programming language\n\n'
+	cat "$(go env GOROOT)/LICENSE"
+	CGO_ENABLED=0 GOOS=darwin go list -deps \
+		-f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}} {{.Dir}}{{end}}{{end}}' . | sort -u |
+		while read -r mod modversion dir; do
+			license=$(find "$dir" -maxdepth 1 \( -iname 'LICENSE*' -o -iname 'COPYING*' \) | sort | head -n 1)
+			if [ -z "$license" ]; then
+				echo "No license file in $mod $modversion" >&2
+				exit 1
+			fi
+			printf '\n\n%s %s\n\n' "$mod" "$modversion"
+			cat "$license"
+			find "$dir" -maxdepth 1 -iname 'NOTICE*' -exec cat {} \;
+		done
+} >"$app/Contents/Resources/Acknowledgements.txt"
+
 echo "Building the app"
 swift build --package-path app -c release --arch arm64 --arch x86_64
 bin=$(swift build --package-path app -c release --arch arm64 --arch x86_64 --show-bin-path)
