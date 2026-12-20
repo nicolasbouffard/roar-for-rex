@@ -1,5 +1,10 @@
 # Rex Mic Bridge
 
+**Your Mac's microphone for remote Rex sessions.** For Rex sessions that run on the Mac in front of you,
+Rex's own dictation already works well: Rex Mic Bridge is for the sessions that run on another Mac.
+
+Not affiliated with Superlogical, the maker of Rex.
+
 Use Claude Code's voice mode (`/voice`), or any other program that records, in a [Rex](https://www.superlogical.com/rex)
 session on a remote Mac, with the microphone of the Mac in front of you.
 
@@ -114,6 +119,16 @@ Mac without the Privacy & Security step.
 
 `go test -race ./...` runs without a microphone or a Rex server: a fake Rex server and a fake recorder stand
 in for them.
+
+## Disclaimer
+
+Rex Mic Bridge was written entirely with Claude Code. I have no particular expertise in macOS audio,
+networking or the Rex API: I wanted a fix for the first problem I ran into when I started using Rex,
+dictation in remote sessions, and I am sharing it in case it helps others. It is provided as is, without any
+warranty (see the license). You are free to use it, knowing that.
+
+This project is not affiliated with, endorsed by or supported by Superlogical. Rex is their product, and
+Rex Mic Bridge relies on parts of it that they do not document and may change at any time.
 
 ## License
 
