@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds "Rex Mic Bridge.app" and a disk image to drag it from, in build/.
+# Builds "Roar for Rex.app" and a disk image to drag it from, in build/.
 #
 # Environment:
 #   VERSION            version shown by the app (default 0.1.0)
@@ -13,8 +13,8 @@ cd "$(dirname "$0")/.."
 version=${VERSION:-0.1.0}
 identity=${CODESIGN_IDENTITY:--}
 out=build
-app="$out/Rex Mic Bridge.app"
-dmg="$out/RexMicBridge-$version.dmg"
+app="$out/Roar for Rex.app"
+dmg="$out/RoarForRex-$version.dmg"
 
 rm -rf "$out"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
@@ -22,15 +22,15 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 echo "Building the helper"
 for arch in arm64 amd64; do
 	CGO_ENABLED=0 GOOS=darwin GOARCH=$arch go build -trimpath \
-		-ldflags "-s -w -X github.com/nicolasbouffard/rex-mic-bridge/cmd.Version=$version" \
-		-o "$out/rex-mic-bridge-$arch" .
+		-ldflags "-s -w -X github.com/nicolasbouffard/roar-for-rex/cmd.Version=$version" \
+		-o "$out/roar-for-rex-$arch" .
 done
-lipo -create -output "$app/Contents/MacOS/rex-mic-bridge" "$out/rex-mic-bridge-arm64" "$out/rex-mic-bridge-amd64"
+lipo -create -output "$app/Contents/MacOS/roar-for-rex" "$out/roar-for-rex-arm64" "$out/roar-for-rex-amd64"
 
 echo "Building the app"
 swift build --package-path app -c release --arch arm64 --arch x86_64
 bin=$(swift build --package-path app -c release --arch arm64 --arch x86_64 --show-bin-path)
-cp "$bin/RexMicBridge" "$app/Contents/MacOS/RexMicBridge"
+cp "$bin/RoarForRex" "$app/Contents/MacOS/RoarForRex"
 sed "s/@VERSION@/$version/g" app/Info.plist >"$app/Contents/Info.plist"
 swift app/make-icon.swift "$out/AppIcon.iconset"
 iconutil -c icns -o "$app/Contents/Resources/AppIcon.icns" "$out/AppIcon.iconset"
@@ -40,8 +40,8 @@ sign=(codesign --force --options runtime --sign "$identity")
 if [ "$identity" != "-" ]; then
 	sign+=(--timestamp)
 fi
-"${sign[@]}" "$app/Contents/MacOS/rex-mic-bridge"
-"${sign[@]}" --entitlements app/RexMicBridge.entitlements "$app"
+"${sign[@]}" "$app/Contents/MacOS/roar-for-rex"
+"${sign[@]}" --entitlements app/RoarForRex.entitlements "$app"
 codesign --verify --strict --deep "$app"
 
 echo "Making the disk image"
@@ -49,7 +49,7 @@ staging="$out/dmg"
 mkdir -p "$staging"
 cp -R "$app" "$staging/"
 ln -s /Applications "$staging/Applications"
-hdiutil create -quiet -volname "Rex Mic Bridge" -srcfolder "$staging" -ov -format UDZO "$dmg"
+hdiutil create -quiet -volname "Roar for Rex" -srcfolder "$staging" -ov -format UDZO "$dmg"
 if [ "$identity" != "-" ]; then
 	codesign --force --timestamp --sign "$identity" "$dmg"
 fi

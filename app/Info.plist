@@ -5,17 +5,17 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>Rex Mic Bridge</string>
+	<string>Roar for Rex</string>
 	<key>CFBundleExecutable</key>
-	<string>RexMicBridge</string>
+	<string>RoarForRex</string>
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
-	<string>io.github.nicolasbouffard.rex-mic-bridge</string>
+	<string>io.github.nicolasbouffard.roar-for-rex</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>Rex Mic Bridge</string>
+	<string>Roar for Rex</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -29,6 +29,6 @@
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Rex Mic Bridge streams your microphone to Rex Microphone on the remote Mac, only while a program there records.</string>
+	<string>Roar for Rex streams your microphone to Rex Microphone on the remote Mac, only while a program there records.</string>
 </dict>
 </plist>

@@ -15,8 +15,8 @@ final class AudioCapture {
     var output: FileHandle?
 
     private var engine: AVAudioEngine?
-    private let writes = DispatchQueue(label: "rex-mic-bridge.audio-output")
-    private let logger = Logger(subsystem: "io.github.nicolasbouffard.rex-mic-bridge", category: "audio")
+    private let writes = DispatchQueue(label: "roar-for-rex.audio-output")
+    private let logger = Logger(subsystem: "io.github.nicolasbouffard.roar-for-rex", category: "audio")
     private let target = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 16000, channels: 1, interleaved: true)!
 
     var isRunning: Bool {

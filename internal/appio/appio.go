@@ -11,7 +11,7 @@ import (
 	"log/slog"
 	"sync"
 
-	"github.com/nicolasbouffard/rex-mic-bridge/internal/bridge"
+	"github.com/nicolasbouffard/roar-for-rex/internal/bridge"
 )
 
 // Samples that arrive while no recording reads them are dropped, so the channel only has to absorb the

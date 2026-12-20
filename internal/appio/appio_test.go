@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/nicolasbouffard/rex-mic-bridge/internal/bridge"
+	"github.com/nicolasbouffard/roar-for-rex/internal/bridge"
 )
 
 // The macOS app decodes these lines: this pins their exact shape and the state numbers it mirrors.

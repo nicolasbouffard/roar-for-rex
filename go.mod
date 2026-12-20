@@ -1,4 +1,4 @@
-module github.com/nicolasbouffard/rex-mic-bridge
+module github.com/nicolasbouffard/roar-for-rex
 
 go 1.26
 

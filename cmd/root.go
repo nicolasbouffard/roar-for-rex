@@ -1,4 +1,4 @@
-// Package cmd is rex-mic-bridge's command line.
+// Package cmd is roar-for-rex's command line.
 package cmd
 
 import (
@@ -10,11 +10,11 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/nicolasbouffard/rex-mic-bridge/internal/appio"
-	"github.com/nicolasbouffard/rex-mic-bridge/internal/bridge"
-	"github.com/nicolasbouffard/rex-mic-bridge/internal/recorder"
-	"github.com/nicolasbouffard/rex-mic-bridge/internal/rexapi"
-	"github.com/nicolasbouffard/rex-mic-bridge/internal/tunnel"
+	"github.com/nicolasbouffard/roar-for-rex/internal/appio"
+	"github.com/nicolasbouffard/roar-for-rex/internal/bridge"
+	"github.com/nicolasbouffard/roar-for-rex/internal/recorder"
+	"github.com/nicolasbouffard/roar-for-rex/internal/rexapi"
+	"github.com/nicolasbouffard/roar-for-rex/internal/tunnel"
 )
 
 // Claude Code's longest dictation.
@@ -29,7 +29,7 @@ type options struct {
 	app          bool
 }
 
-// Version is set at build time with -ldflags "-X github.com/nicolasbouffard/rex-mic-bridge/cmd.Version=...".
+// Version is set at build time with -ldflags "-X github.com/nicolasbouffard/roar-for-rex/cmd.Version=...".
 var Version = "dev"
 
 func Execute(ctx context.Context) (err error) {
@@ -40,12 +40,12 @@ func Execute(ctx context.Context) (err error) {
 func newRootCommand(ctx context.Context) (root *cobra.Command) {
 	var opts options
 	root = &cobra.Command{
-		Use:   "rex-mic-bridge HOST",
+		Use:   "roar-for-rex HOST",
 		Short: "Lend this Mac's microphone to Rex Microphone on a remote Mac, only while a program there records",
-		Long: `rex-mic-bridge streams this Mac's microphone into Rex Microphone, the virtual microphone that Rex installs
+		Long: `roar-for-rex streams this Mac's microphone into Rex Microphone, the virtual microphone that Rex installs
 on a remote Mac, so that programs there, such as Claude Code's /voice, can record you.
 
-HOST is the ssh destination of the remote Mac (a Host alias or user@host). rex-mic-bridge opens an SSH
+HOST is the ssh destination of the remote Mac (a Host alias or user@host). roar-for-rex opens an SSH
 connection from this Mac to HOST to reach its Rex server, like the rex CLI does. HOST never connects back.
 
 The microphone stays off until a program on HOST records from Rex Microphone, and turns off again when it
@@ -91,7 +91,7 @@ func run(ctx context.Context, opts options, host string) (err error) {
 		Client: rexapi.ClientInfo{
 			Kind:     "cli",
 			Platform: runtime.GOOS,
-			Name:     "rex-mic-bridge",
+			Name:     "roar-for-rex",
 			Version:  Version,
 		},
 	}

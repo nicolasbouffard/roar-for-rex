@@ -10,7 +10,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/nicolasbouffard/rex-mic-bridge/internal/tailbuf"
+	"github.com/nicolasbouffard/roar-for-rex/internal/tailbuf"
 )
 
 // After SIGTERM, rec gets this long to exit before it is killed.

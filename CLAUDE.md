@@ -1,4 +1,4 @@
-# rex-mic-bridge
+# roar-for-rex
 
 Conventions specific to this repository, which take precedence over general preferences:
 

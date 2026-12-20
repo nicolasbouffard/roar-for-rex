@@ -18,7 +18,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/nicolasbouffard/rex-mic-bridge/internal/rexapi"
+	"github.com/nicolasbouffard/roar-for-rex/internal/rexapi"
 )
 
 const waitFor = 3 * time.Second
@@ -180,7 +180,7 @@ func TestReportsWhenRexMicrophoneIsNotReady(t *testing.T) {
 
 func newFakeRex(t *testing.T, holdHeader bool) (rex *fakeRex) {
 	// t.TempDir is too deep for the 104-byte limit on Unix socket paths on macOS.
-	dir, err := os.MkdirTemp("", "rmb")
+	dir, err := os.MkdirTemp("", "rfr")
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		require.NoError(t, os.RemoveAll(dir))
@@ -227,7 +227,7 @@ func runBridgeWithStates(t *testing.T, rex *fakeRex, rec *fakeRecorder, maxDurat
 			Client: rexapi.ClientInfo{
 				Kind:     "cli",
 				Platform: "darwin",
-				Name:     "rex-mic-bridge",
+				Name:     "roar-for-rex",
 				Version:  "test",
 			},
 		})

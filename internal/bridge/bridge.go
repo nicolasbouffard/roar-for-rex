@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nicolasbouffard/rex-mic-bridge/internal/rexapi"
+	"github.com/nicolasbouffard/roar-for-rex/internal/rexapi"
 )
 
 const (
@@ -122,7 +122,7 @@ type pumpResult struct {
 
 var (
 	errListenerGone = errors.New("no program records from Rex Microphone any more")
-	errShutdown     = errors.New("rex-mic-bridge is stopping")
+	errShutdown     = errors.New("roar-for-rex is stopping")
 )
 
 // Run keeps a connection to the Rex server and serves its microphone until ctx ends, reconnecting after failures.

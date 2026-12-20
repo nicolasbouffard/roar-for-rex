@@ -2,14 +2,14 @@
 import PackageDescription
 
 let package = Package(
-    name: "RexMicBridge",
+    name: "RoarForRex",
     platforms: [
         .macOS(.v14),
     ],
     targets: [
         .executableTarget(
-            name: "RexMicBridge",
-            path: "Sources/RexMicBridge"
+            name: "RoarForRex",
+            path: "Sources/RoarForRex"
         ),
     ]
 )

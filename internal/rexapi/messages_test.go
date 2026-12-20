@@ -23,12 +23,12 @@ func TestMarshalRequests(t *testing.T) {
 				Client: ClientInfo{
 					Kind:     "cli",
 					Platform: "darwin",
-					Name:     "rex-mic-bridge",
+					Name:     "roar-for-rex",
 					Version:  "dev",
 				},
 				APIRevision: 57,
 			},
-			want: `{"type":"hello","client":{"kind":"cli","platform":"darwin","name":"rex-mic-bridge","version":"dev"},"api_revision":57}`,
+			want: `{"type":"hello","client":{"kind":"cli","platform":"darwin","name":"roar-for-rex","version":"dev"},"api_revision":57}`,
 		},
 		{
 			name: "Target resolve",

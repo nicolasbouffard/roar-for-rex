@@ -48,7 +48,7 @@ final class SettingsWindow {
             // the window gets a fixed size instead.
             hosting.sizingOptions = []
             let window = NSWindow(contentViewController: hosting)
-            window.title = "Rex Mic Bridge"
+            window.title = "Roar for Rex"
             window.styleMask = [.titled, .closable]
             window.setContentSize(Self.size)
             window.isReleasedWhenClosed = false

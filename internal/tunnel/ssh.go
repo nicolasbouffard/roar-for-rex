@@ -16,7 +16,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/nicolasbouffard/rex-mic-bridge/internal/tailbuf"
+	"github.com/nicolasbouffard/roar-for-rex/internal/tailbuf"
 )
 
 const (
@@ -50,7 +50,7 @@ func (s *SSH) Open(ctx context.Context) (socketPath string, err error) {
 		}
 	}
 	// A Unix socket path is limited to 104 bytes on macOS, so the directory is kept short.
-	s.dir, err = os.MkdirTemp("", "rmb")
+	s.dir, err = os.MkdirTemp("", "rfr")
 	if err != nil {
 		return
 	}

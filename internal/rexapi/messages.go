@@ -1,4 +1,4 @@
-// Package rexapi speaks the parts of the Rex server API that rex-mic-bridge needs.
+// Package rexapi speaks the parts of the Rex server API that roar-for-rex needs.
 //
 // The wire format below is not documented by Rex as a client library. It was read from the control and data
 // streams that the rex CLI (1.1.0-preview.1, API revision 57) exchanges with a server, and from the schemas

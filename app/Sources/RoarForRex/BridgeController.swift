@@ -20,7 +20,7 @@ struct HelperEvent: Decodable {
     let error: String?
 }
 
-/// Runs the rex-mic-bridge helper, feeds it the microphone while it records, and keeps the settings.
+/// Runs the roar-for-rex helper, feeds it the microphone while it records, and keeps the settings.
 @MainActor
 @Observable
 final class BridgeController {
@@ -47,7 +47,7 @@ final class BridgeController {
     @ObservationIgnored private var restartTask: Task<Void, Never>?
     @ObservationIgnored private let capture = AudioCapture()
     @ObservationIgnored private let settingsWindow = SettingsWindow()
-    @ObservationIgnored private let logger = Logger(subsystem: "io.github.nicolasbouffard.rex-mic-bridge", category: "app")
+    @ObservationIgnored private let logger = Logger(subsystem: "io.github.nicolasbouffard.roar-for-rex", category: "app")
     @ObservationIgnored private let logURL: URL
     @ObservationIgnored private let logHandle: FileHandle?
 
@@ -59,7 +59,7 @@ final class BridgeController {
         maxMinutes = minutes > 0 ? minutes : 10
         isEnabled = defaults.object(forKey: Key.enabled) as? Bool ?? true
         logURL = FileManager.default.homeDirectoryForCurrentUser
-            .appending(path: "Library/Logs/Rex Mic Bridge/rex-mic-bridge.log")
+            .appending(path: "Library/Logs/Roar for Rex/roar-for-rex.log")
         logHandle = Self.openLog(at: logURL)
         start()
         if host.isEmpty {
@@ -192,8 +192,8 @@ final class BridgeController {
         guard isEnabled, !host.isEmpty, process == nil else {
             return
         }
-        guard let helper = Bundle.main.url(forAuxiliaryExecutable: "rex-mic-bridge") else {
-            problem = "The app is missing its rex-mic-bridge helper."
+        guard let helper = Bundle.main.url(forAuxiliaryExecutable: "roar-for-rex") else {
+            problem = "The app is missing its roar-for-rex helper."
             return
         }
         let process = Process()

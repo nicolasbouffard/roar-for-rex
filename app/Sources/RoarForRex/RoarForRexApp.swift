@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 @main
-struct RexMicBridgeApp: App {
+struct RoarForRexApp: App {
     @State private var controller = BridgeController()
 
     init() {
@@ -51,7 +51,7 @@ struct MenuContent: View {
             controller.showLog()
         }
         Divider()
-        Button("Quit Rex Mic Bridge") {
+        Button("Quit Roar for Rex") {
             NSApplication.shared.terminate(nil)
         }
         .keyboardShortcut("q")

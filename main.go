@@ -1,4 +1,4 @@
-// rex-mic-bridge lends this Mac's microphone to Rex Microphone on a remote Mac. See cmd.
+// roar-for-rex lends this Mac's microphone to Rex Microphone on a remote Mac. See cmd.
 package main
 
 import (
@@ -8,7 +8,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/nicolasbouffard/rex-mic-bridge/cmd"
+	"github.com/nicolasbouffard/roar-for-rex/cmd"
 )
 
 func main() {
@@ -16,7 +16,7 @@ func main() {
 	err := cmd.Execute(ctx)
 	stop()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "rex-mic-bridge: %v\n", err)
+		fmt.Fprintf(os.Stderr, "roar-for-rex: %v\n", err)
 		os.Exit(1)
 	}
 }
