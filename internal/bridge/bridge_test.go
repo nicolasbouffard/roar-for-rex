@@ -31,6 +31,8 @@ type fakeRex struct {
 	mu      sync.Mutex
 	methods []string
 	control *websocket.Conn
+	// sessionsMissing is how many more times target.resolve finds no session.
+	sessionsMissing int
 
 	ticketFrames chan []byte
 	audio        chan []byte
@@ -178,6 +180,32 @@ func TestReportsWhenRexMicrophoneIsNotReady(t *testing.T) {
 	}, receive(t, changes))
 }
 
+func TestWaitsForASessionOnTheSameConnection(t *testing.T) {
+	rex := newFakeRex(t, false)
+	rex.sessionsMissing = 1
+	rec := &fakeRecorder{
+		started: make(chan *io.PipeWriter, 1),
+	}
+	states := make(chan State, 16)
+	stop := runBridgeWithStates(t, rex, rec, 0, func(ctx context.Context, state State, err error) {
+		states <- state
+	})
+	defer stop()
+
+	assert.Equal(t, StateConnecting, receive(t, states))
+	assert.Equal(t, StateNoSession, receive(t, states))
+	assert.Equal(t, StateWaiting, receive(t, states))
+	assert.Equal(t, []string{
+		"target.resolve",
+		"target.resolve",
+		"session.attach",
+		"session.list_blocks",
+		"session.new_block",
+		"session.own_block",
+		"block.method",
+	}, rex.calledMethods())
+}
+
 func newFakeRex(t *testing.T, holdHeader bool) (rex *fakeRex) {
 	// t.TempDir is too deep for the 104-byte limit on Unix socket paths on macOS.
 	dir, err := os.MkdirTemp("", "rfr")
@@ -282,11 +310,23 @@ func (r *fakeRex) serveControl(w http.ResponseWriter, req *http.Request) {
 		}
 		r.mu.Lock()
 		r.methods = append(r.methods, request.Method)
+		payload := r.answer(request.Method)
+		if request.Method == rexapi.MethodTargetResolve && r.sessionsMissing > 0 {
+			r.sessionsMissing--
+			payload = map[string]any{
+				"results": []any{
+					map[string]any{
+						"query":  "",
+						"status": "not_found",
+					},
+				},
+			}
+		}
 		r.mu.Unlock()
 		r.write(ctx, conn, map[string]any{
 			"type":    "response",
 			"id":      request.ID,
-			"payload": r.answer(request.Method),
+			"payload": payload,
 		})
 	}
 }

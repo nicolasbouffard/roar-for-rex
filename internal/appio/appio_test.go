@@ -24,12 +24,14 @@ func TestReportWritesOneJSONLinePerState(t *testing.T) {
 	reporter.Report(context.Background(), bridge.StateRecording, nil)
 	reporter.Report(context.Background(), bridge.StateDisconnected, errors.New("ssh exited"))
 	reporter.Report(context.Background(), bridge.StateNotReady, errors.New("nobody is logged in"))
+	reporter.Report(context.Background(), bridge.StateNoSession, nil)
 
 	assert.Equal(t, `{"state":1}
 {"state":2}
 {"state":3}
 {"state":4,"error":"ssh exited"}
 {"state":5,"error":"nobody is logged in"}
+{"state":6}
 `, out.String())
 }
 

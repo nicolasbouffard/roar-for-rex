@@ -23,8 +23,10 @@ const (
 	minBackoff     = 2 * time.Second
 	maxBackoff     = 30 * time.Second
 	// The run's context is already cancelled when cleanup calls go out, so they get their own deadline.
-	cleanupTimeout  = 3 * time.Second
-	writeTimeout    = 5 * time.Second
+	cleanupTimeout = 3 * time.Second
+	writeTimeout   = 5 * time.Second
+	// How often to look again for a Rex session while the remote Mac has none.
+	sessionPoll     = 2 * time.Second
 	microphoneLabel = "microphone"
 	resolvedStatus  = "resolved"
 )
@@ -43,6 +45,8 @@ const (
 	StateDisconnected
 	// StateNotReady: connected, but Rex Microphone cannot play audio on the remote Mac; the error says why.
 	StateNotReady
+	// StateNoSession: connected, but the remote Rex server has no session to hold the microphone block yet.
+	StateNoSession
 )
 
 // stopReason says why a recording ended.
@@ -194,23 +198,10 @@ func runOnce(ctx context.Context, opts Options) (err error) {
 }
 
 func (s *session) setup(ctx context.Context) (status rexapi.MicrophoneStatus, err error) {
-	var resolved rexapi.TargetResolveResponse
-	err = s.control.Call(ctx, rexapi.MethodTargetResolve, rexapi.TargetResolveRequest{
-		Kinds: []rexapi.TargetKind{
-			rexapi.TargetSession,
-		},
-		Queries: []string{
-			s.opts.Session,
-		},
-	}, &resolved)
+	s.sessionID, err = s.waitForSession(ctx)
 	if err != nil {
 		return
 	}
-	if len(resolved.Results) == 0 || resolved.Results[0].Status != resolvedStatus || resolved.Results[0].Target == nil {
-		err = fmt.Errorf("no Rex session matches %q", s.opts.Session)
-		return
-	}
-	s.sessionID = resolved.Results[0].Target.SessionID
 	err = s.control.Call(ctx, rexapi.MethodSessionAttach, rexapi.SessionRequest{
 		SessionID: s.sessionID,
 	}, nil)
@@ -232,6 +223,41 @@ func (s *session) setup(ctx context.Context) (status rexapi.MicrophoneStatus, er
 		Method:    rexapi.BlockStatusMethod,
 	}, &status)
 	return
+}
+
+// waitForSession resolves the Rex session to hold the microphone block. The remote Mac may have none yet, for
+// example right after it started: then this asks again, on the same connection, until one appears.
+func (s *session) waitForSession(ctx context.Context) (sessionID string, err error) {
+	waiting := false
+	for {
+		var resolved rexapi.TargetResolveResponse
+		err = s.control.Call(ctx, rexapi.MethodTargetResolve, rexapi.TargetResolveRequest{
+			Kinds: []rexapi.TargetKind{
+				rexapi.TargetSession,
+			},
+			Queries: []string{
+				s.opts.Session,
+			},
+		}, &resolved)
+		if err != nil {
+			return
+		}
+		if len(resolved.Results) > 0 && resolved.Results[0].Status == resolvedStatus && resolved.Results[0].Target != nil {
+			sessionID = resolved.Results[0].Target.SessionID
+			return
+		}
+		if !waiting {
+			waiting = true
+			slog.InfoContext(ctx, "No Rex session to hold the microphone yet, waiting for one", "session", s.opts.Session)
+			report(ctx, s.opts, StateNoSession, nil)
+		}
+		select {
+		case <-ctx.Done():
+			err = ctx.Err()
+			return
+		case <-time.After(sessionPoll):
+		}
+	}
 }
 
 func (s *session) findOrCreateMicrophone(ctx context.Context) (blockID string, err error) {

@@ -12,6 +12,7 @@ enum BridgeState: Int, Decodable {
     case recording = 3
     case disconnected = 4
     case notReady = 5
+    case noSession = 6
 }
 
 /// One line of the helper's standard output.
@@ -79,7 +80,7 @@ final class BridgeController {
             return "mic.fill"
         case .disconnected, .notReady:
             return "mic.slash"
-        case .unknown, .connecting, .waiting:
+        case .unknown, .connecting, .waiting, .noSession:
             return "mic"
         }
     }
@@ -105,6 +106,8 @@ final class BridgeController {
             return "Not connected to \(host), retrying"
         case .notReady:
             return "Rex Microphone isn't ready on \(host)"
+        case .noSession:
+            return "Waiting for a Rex session on \(host)"
         }
     }
 
