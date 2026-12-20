@@ -10,6 +10,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/nicolasbouffard/rex-mic-bridge/internal/appio"
 	"github.com/nicolasbouffard/rex-mic-bridge/internal/bridge"
 	"github.com/nicolasbouffard/rex-mic-bridge/internal/recorder"
 	"github.com/nicolasbouffard/rex-mic-bridge/internal/rexapi"
@@ -25,6 +26,7 @@ type options struct {
 	maxDuration  time.Duration
 	rec          string
 	verbose      bool
+	app          bool
 }
 
 // Version is set at build time with -ldflags "-X github.com/nicolasbouffard/rex-mic-bridge/cmd.Version=...".
@@ -63,6 +65,8 @@ stops, or after --max-duration.`,
 	flags.DurationVar(&opts.maxDuration, "max-duration", defaultMaxDuration, "longest recording; 0 means no limit")
 	flags.StringVar(&opts.rec, "rec", "rec", "SoX's rec executable")
 	flags.BoolVarP(&opts.verbose, "verbose", "v", false, "log every step")
+	flags.BoolVar(&opts.app, "app", false, "run as the macOS app's helper: audio on standard input, state as JSON lines on standard output")
+	flags.Lookup("app").Hidden = true
 	return
 }
 
@@ -74,8 +78,7 @@ func run(ctx context.Context, opts options, host string) (err error) {
 	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{
 		Level: level,
 	})))
-	slog.InfoContext(ctx, "Start, Ctrl+C stops", "host", host)
-	err = bridge.Run(ctx, bridge.Options{
+	bridgeOpts := bridge.Options{
 		Endpoint: &tunnel.SSH{
 			Host:         host,
 			RemoteSocket: opts.remoteSocket,
@@ -91,7 +94,23 @@ func run(ctx context.Context, opts options, host string) (err error) {
 			Name:     "rex-mic-bridge",
 			Version:  Version,
 		},
-	})
+	}
+	if opts.app {
+		stdin := appio.NewStdinRecorder(ctx, os.Stdin)
+		bridgeOpts.Recorder = stdin
+		bridgeOpts.OnState = appio.NewReporter(ctx, os.Stdout).Report
+		bridgeOpts.Client.Kind = "app"
+		// The app closes standard input when it quits, or dies: the helper must not outlive it.
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithCancel(ctx)
+		defer cancel()
+		go func() {
+			<-stdin.Done
+			cancel()
+		}()
+	}
+	slog.InfoContext(ctx, "Start, Ctrl+C stops", "host", host)
+	err = bridge.Run(ctx, bridgeOpts)
 	slog.InfoContext(ctx, "Stopped")
 	return
 }
