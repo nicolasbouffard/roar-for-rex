@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/icon.png" width="128" height="128" alt="Roar for Rex">
+</p>
+
 # Roar for Rex
 
 **Your Mac's microphone for remote Rex sessions.** For Rex sessions that run on the Mac in front of you,
