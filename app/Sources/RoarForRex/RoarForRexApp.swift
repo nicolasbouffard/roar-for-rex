@@ -16,7 +16,7 @@ struct RoarForRexApp: App {
         MenuBarExtra {
             MenuContent(controller: controller)
         } label: {
-            Image(systemName: controller.symbolName)
+            Image(nsImage: controller.menuBarIcon.image)
         }
     }
 }

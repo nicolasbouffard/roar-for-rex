@@ -71,17 +71,17 @@ final class BridgeController {
         }
     }
 
-    var symbolName: String {
+    var menuBarIcon: MenuBarIcon {
         if !isEnabled || host.isEmpty || microphoneDenied {
-            return "mic.slash"
+            return .off
         }
         switch state {
         case .recording:
-            return "mic.fill"
+            return .recording
         case .disconnected, .notReady:
-            return "mic.slash"
+            return .off
         case .unknown, .connecting, .waiting, .noSession:
-            return "mic"
+            return .idle
         }
     }
 
